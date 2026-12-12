@@ -1,0 +1,58 @@
+name: Generate github skylines
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "15 5 1 1 *"
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install gh-skyline extension
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh extension install github/gh-skyline
+
+      - name: Generate STL skylines
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_USER: ${{ github.repository_owner }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TARGET_YEAR=$(($(date +%Y) - 1))
+          PREVIOUS_FULL_END=$(printf "%02d" $((10#$(date +%y) - 2)))
+          TARGET_FILE="${TARGET_USER}-${TARGET_YEAR}-github-skyline.stl"
+          TARGET_FULL_FILE="${TARGET_USER}-2017-${TARGET_YEAR: -2}-github-skyline.stl"
+          PREVIOUS_FULL_FILE="${TARGET_USER}-2017-${PREVIOUS_FULL_END}-github-skyline.stl"
+
+          if [[ -f "$TARGET_FILE" ]]; then
+            echo "File ${TARGET_FILE} already generated."
+          else
+            gh skyline --user "$TARGET_USER" --year "$TARGET_YEAR" --output "$TARGET_FILE"
+          fi
+
+          if [[ -f "${TARGET_FULL_FILE}" ]]; then
+            echo "File ${TARGET_FULL_FILE} already generated."
+          else
+            gh skyline --user "$TARGET_USER" --year "2017-${TARGET_YEAR}" --output "$TARGET_FULL_FILE"
+          fi
+
+          if [[ -f "${PREVIOUS_FULL_FILE}" ]]; then
+            rm "$PREVIOUS_FULL_FILE"
+          else
+            echo "File ${PREVIOUS_FULL_FILE} does not exist."
+          fi
+
+      - name: Create pull request
+        uses: peter-evans/create-pull-request@b7e12f4cd17744801df77793f3a957539f56fe2c
+        with:
+          commit-message: add new skylines
+          title: Add new skylines
+          branch: add-skylines
